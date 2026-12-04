@@ -37,8 +37,7 @@ const response = () => {
 
 // A correctly signed token, so these tests would catch a route that only
 // checks the signature and skips the shared session check.
-process.env.JWT_SECRET = 'test-secret';
-const token = jwt.sign({ userId: 'user-1' }, 'test-secret');
+const token = jwt.sign({ userId: 'user-1' }, process.env.JWT_SECRET);
 
 const call = async (handler, body, method = 'POST') => {
   const res = response();

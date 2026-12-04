@@ -8,7 +8,7 @@ jest.mock('@/models/User', () => ({
 }));
 
 const User = jest.requireMock('@/models/User').default;
-const SECRET = process.env.JWT_SECRET || 'orbitos-secret-key';
+const SECRET = process.env.JWT_SECRET;
 
 const signedAt = (seconds) =>
   jwt.sign({ userId: 'user-1', iat: seconds }, SECRET, { expiresIn: '7d' });

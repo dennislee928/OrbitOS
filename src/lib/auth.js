@@ -2,7 +2,13 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User';
 import { AuthError } from './authErrors';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'orbitos-secret-key';
+export const getJwtSecret = () => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || Buffer.byteLength(secret) < 32) {
+    throw new Error('JWT_SECRET must contain at least 32 bytes');
+  }
+  return secret;
+};
 const LOCAL_ADMIN_ID = '000000000000000000000000';
 const LOCAL_ADMIN_ISSUER = 'orbitos-local-admin';
 const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -85,11 +91,11 @@ export const getLocalAdminUser = () => ({
 });
 
 export const generateToken = (userId) => {
-  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign({ userId }, getJwtSecret(), { expiresIn: '7d' });
 };
 
 export const generateLocalAdminToken = () =>
-  jwt.sign({ userId: LOCAL_ADMIN_ID, localAdmin: true }, JWT_SECRET, {
+  jwt.sign({ userId: LOCAL_ADMIN_ID, localAdmin: true }, getJwtSecret(), {
     expiresIn: '12h',
     issuer: LOCAL_ADMIN_ISSUER,
   });
@@ -104,7 +110,9 @@ export const hasLocalAdminSession = (req) => {
   const token = getRequestToken(req);
   if (!token) return false;
   try {
-    return hasLocalAdminClaims(jwt.verify(token, JWT_SECRET));
+    return hasLocalAdminClaims(
+      jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }),
+    );
   } catch (error) {
     return false;
   }
@@ -126,7 +134,7 @@ export const verifyToken = async (req) => {
     throw new AuthError('No token provided');
   }
 
-  const decoded = jwt.verify(token, JWT_SECRET);
+  const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
   if (decoded.localAdmin === true) {
     if (!isLocalAdminRequest(req) || !hasLocalAdminClaims(decoded)) {
       throw new AuthError(

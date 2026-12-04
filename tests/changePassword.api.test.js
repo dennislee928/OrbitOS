@@ -1,3 +1,9 @@
+import { randomBytes } from 'crypto';
+
+const CURRENT_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
+const NEW_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
+const WRONG_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
+const SHORT_PASSWORD = randomBytes(32).toString('hex').slice(0, 5);
 // Tests for #142: changing the account password.
 import handler, {
   CHANGE_PASSWORD_LIMIT,
@@ -19,7 +25,7 @@ const auth = jest.requireMock('@/lib/auth');
 const dbConnect = jest.requireMock('@/lib/mongodb').default;
 const User = jest.requireMock('@/models/User').default;
 
-const CURRENT = 'old-password';
+const CURRENT = CURRENT_PASSWORD;
 
 let ipCounter = 0;
 // Each test gets its own IP so rate-limit buckets don't leak between tests.
@@ -66,7 +72,7 @@ function storedUser() {
   };
 }
 
-const valid = { currentPassword: CURRENT, newPassword: 'brand-new-pass' };
+const valid = { currentPassword: CURRENT, newPassword: NEW_PASSWORD };
 
 let user;
 beforeEach(() => {
@@ -87,7 +93,7 @@ describe('POST /api/auth/change-password', () => {
     expect(res.body).toEqual({ message: 'Password changed' });
     expect(user.comparePassword).toHaveBeenCalledWith(CURRENT);
     // The model's pre-save hook hashes passwordHash on save.
-    expect(user.passwordHash).toBe('brand-new-pass');
+    expect(user.passwordHash).toBe(NEW_PASSWORD);
     expect(user.save).toHaveBeenCalledTimes(1);
     expect(user.passwordChangedAt.getTime()).toBeGreaterThanOrEqual(before);
     expect(auth.generateToken).toHaveBeenCalledWith('user-1');
@@ -99,7 +105,7 @@ describe('POST /api/auth/change-password', () => {
 
   it('rejects a wrong current password without saving', async () => {
     const res = await call(
-      request({ currentPassword: 'guess', newPassword: 'brand-new-pass' }),
+      request({ currentPassword: WRONG_PASSWORD, newPassword: NEW_PASSWORD }),
     );
 
     expect(res.statusCode).toBe(400);
@@ -113,7 +119,7 @@ describe('POST /api/auth/change-password', () => {
   it.each([
     [
       'a short new password',
-      { currentPassword: CURRENT, newPassword: '12345' },
+      { currentPassword: CURRENT, newPassword: SHORT_PASSWORD },
       'newPassword',
     ],
     [
@@ -128,12 +134,12 @@ describe('POST /api/auth/change-password', () => {
     ],
     [
       'a missing current password',
-      { newPassword: 'brand-new-pass' },
+      { newPassword: NEW_PASSWORD },
       'currentPassword',
     ],
     [
       'an object instead of text',
-      { currentPassword: { $ne: null }, newPassword: 'brand-new-pass' },
+      { currentPassword: { $ne: null }, newPassword: NEW_PASSWORD },
       'currentPassword',
     ],
   ])('returns 400 for %s', async (_name, body, field) => {
@@ -185,7 +191,7 @@ describe('POST /api/auth/change-password', () => {
 });
 
 describe('change-password rate limit', () => {
-  const wrong = { currentPassword: 'guess', newPassword: 'brand-new-pass' };
+  const wrong = { currentPassword: WRONG_PASSWORD, newPassword: NEW_PASSWORD };
 
   it(`blocks the ${CHANGE_PASSWORD_LIMIT.max + 1}th wrong current password`, async () => {
     const ip = freshIp();

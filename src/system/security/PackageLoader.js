@@ -1,3 +1,5 @@
+import React from 'react';
+import SandboxedApp from '@/components/SandboxedApp';
 // src/system/security/PackageLoader.js
 
 import { AppValidator } from './AppValidator';
@@ -14,15 +16,16 @@ export class PackageLoader {
     }
   }
 
-  static async loadDevApp(folderPath) {
+  static async loadDevApp(packageName) {
     if (process.env.NODE_ENV !== 'development') {
       throw new Error('Dev apps only allowed in development mode');
     }
 
     try {
       const response = await fetch(
-        `/api/packages/dev?path=${encodeURIComponent(folderPath)}`,
+        `/api/packages/dev?path=${encodeURIComponent(packageName)}`,
       );
+      if (!response.ok) throw new Error('Unable to load development package');
       const appData = await response.json();
 
       const validation = AppValidator.validateApp(
@@ -53,30 +56,11 @@ export class PackageLoader {
   }
 
   static createSandboxedComponent(appCode, manifest) {
-    // Create isolated React component
-    const sandboxedCode = `
-      (function() {
-        const React = arguments[0];
-        const orbitAPI = arguments[1];
-        
-        // Restricted globals
-        const window = undefined;
-        const document = undefined;
-        const eval = undefined;
-        const Function = undefined;
-        
-        ${appCode}
-        
-        return typeof App !== 'undefined' ? App : null;
-      })
-    `;
-
-    try {
-      const componentFactory = new Function('return ' + sandboxedCode)();
-      return componentFactory;
-    } catch (error) {
-      console.error('Failed to create sandboxed component:', error);
-      return null;
-    }
+    return function InstalledPackage() {
+      return React.createElement(SandboxedApp, {
+        code: appCode,
+        title: manifest?.name,
+      });
+    };
   }
 }

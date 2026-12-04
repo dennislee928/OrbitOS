@@ -1,3 +1,4 @@
+import { sanitizeUrl } from '@braintree/sanitize-url';
 import { useState } from 'react';
 import { useTheme } from '@/context/ThemeContext';
 import { isFrameBlocked, normalizeUrl } from '@/lib/browserUrl';
@@ -22,7 +23,11 @@ export default function BrowserApp() {
   // cross-origin pages don't expose their location to us.
   const [history, setHistory] = useState({ entries: [null], index: 0 });
   const [reloadKey, setReloadKey] = useState(0);
-  const currentUrl = history.entries[history.index];
+  const candidateUrl = history.entries[history.index];
+  // Enforce the protocol at every render as well as on address submission.
+  const currentUrl = /^https?:\/\//i.test(candidateUrl || '')
+    ? candidateUrl
+    : null;
 
   const show = (entries, index) => {
     setError('');
@@ -114,7 +119,7 @@ export default function BrowserApp() {
         </button>
         {currentUrl && (
           <a
-            href={currentUrl}
+            href={sanitizeUrl(currentUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className={`px-3 py-1 rounded ${theme.app.button}`}
@@ -163,7 +168,7 @@ export default function BrowserApp() {
               This site tells browsers not to display it inside other websites.
             </p>
             <a
-              href={currentUrl}
+              href={sanitizeUrl(currentUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className={`px-4 py-2 rounded ${theme.app.button}`}
@@ -176,10 +181,10 @@ export default function BrowserApp() {
         {currentUrl && !blocked && (
           <iframe
             key={`${currentUrl}#${reloadKey}`}
-            src={currentUrl}
+            src={sanitizeUrl(currentUrl)}
             className="w-full h-full border-none"
             title="Browser"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+            sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
             referrerPolicy="no-referrer"
           />
         )}

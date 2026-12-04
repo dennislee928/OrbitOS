@@ -1,3 +1,6 @@
+import { randomBytes } from 'crypto';
+
+const REGISTRATION_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
 // Tests for #104: rate limiting, input validation and cookie hardening.
 import loginHandler, {
   LOGIN_IP_LIMIT,
@@ -242,7 +245,7 @@ describe('register', () => {
   const valid = () => ({
     username: `user_${ipCounter}`,
     email: `user${ipCounter}@example.com`,
-    password: 'secret123',
+    password: REGISTRATION_PASSWORD,
   });
 
   it('returns 429 after 3 registrations per hour from one IP', async () => {

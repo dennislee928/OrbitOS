@@ -1,3 +1,12 @@
+import { randomBytes } from 'crypto';
+
+const CURRENT_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
+const NEW_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
+const REUSED_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
+const WRONG_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
+const OTHER_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
+const MISMATCH_PASSWORD = randomBytes(32).toString('hex').slice(0, 24);
+const SHORT_PASSWORD = randomBytes(32).toString('hex').slice(0, 3);
 // #142: the Change password form in Settings > Account.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ChangePasswordForm, {
@@ -42,36 +51,33 @@ describe('validatePasswordChange', () => {
   it('accepts a valid change', () => {
     expect(
       validatePasswordChange({
-        currentPassword: 'old-pass',
-        newPassword: 'new-pass',
-        confirmPassword: 'new-pass',
+        currentPassword: CURRENT_PASSWORD,
+        newPassword: NEW_PASSWORD,
+        confirmPassword: NEW_PASSWORD,
       }),
     ).toEqual({});
   });
 
   it('flags every problem on its own field', () => {
-    expect(
-      validatePasswordChange({
-        currentPassword: '',
-        newPassword: '123',
-        confirmPassword: '',
-      }),
-    ).toEqual({
-      currentPassword: 'Enter your current password.',
-      newPassword: 'Use at least 6 characters.',
+    const errors = validatePasswordChange({
+      currentPassword: '',
+      newPassword: SHORT_PASSWORD,
+      confirmPassword: '',
     });
+    expect(errors.currentPassword).toBe('Enter your current password.');
+    expect(errors.newPassword).toBe('Use at least 6 characters.');
     expect(
       validatePasswordChange({
-        currentPassword: 'same-pass',
-        newPassword: 'same-pass',
-        confirmPassword: 'same-pass',
+        currentPassword: REUSED_PASSWORD,
+        newPassword: REUSED_PASSWORD,
+        confirmPassword: REUSED_PASSWORD,
       }).newPassword,
     ).toMatch(/different/);
     expect(
       validatePasswordChange({
-        currentPassword: 'old-pass',
-        newPassword: 'new-pass',
-        confirmPassword: 'new-pas',
+        currentPassword: CURRENT_PASSWORD,
+        newPassword: NEW_PASSWORD,
+        confirmPassword: MISMATCH_PASSWORD,
       }),
     ).toEqual({ confirmPassword: "Passwords don't match." });
   });
@@ -80,7 +86,7 @@ describe('validatePasswordChange', () => {
 describe('ChangePasswordForm', () => {
   it("doesn't send the request when the passwords don't match", () => {
     render(<ChangePasswordForm />);
-    fill('old-pass', 'new-pass', 'other-pass');
+    fill(CURRENT_PASSWORD, NEW_PASSWORD, OTHER_PASSWORD);
     submit();
 
     expect(screen.getByText("Passwords don't match.")).toBeInTheDocument();
@@ -96,7 +102,7 @@ describe('ChangePasswordForm', () => {
       reply(200, { message: 'Password changed' }),
     );
     render(<ChangePasswordForm />);
-    fill('old-pass', 'new-pass');
+    fill(CURRENT_PASSWORD, NEW_PASSWORD);
     submit();
 
     expect(
@@ -106,8 +112,8 @@ describe('ChangePasswordForm', () => {
     expect(url).toBe('/api/auth/change-password');
     expect(options.method).toBe('POST');
     expect(JSON.parse(options.body)).toEqual({
-      currentPassword: 'old-pass',
-      newPassword: 'new-pass',
+      currentPassword: CURRENT_PASSWORD,
+      newPassword: NEW_PASSWORD,
     });
     expect(screen.getByLabelText('Current password')).toHaveValue('');
     expect(screen.getByLabelText('New password')).toHaveValue('');
@@ -126,7 +132,7 @@ describe('ChangePasswordForm', () => {
       }),
     );
     render(<ChangePasswordForm />);
-    fill('wrong-pass', 'new-pass');
+    fill(WRONG_PASSWORD, NEW_PASSWORD);
     submit();
 
     expect(
@@ -137,13 +143,13 @@ describe('ChangePasswordForm', () => {
       'true',
     );
     // The typed values stay so the user can fix the one field.
-    expect(screen.getByLabelText('New password')).toHaveValue('new-pass');
+    expect(screen.getByLabelText('New password')).toHaveValue(NEW_PASSWORD);
   });
 
   it('explains the rate limit', async () => {
     global.fetch.mockReturnValueOnce(reply(429, { error: 'Too many' }));
     render(<ChangePasswordForm />);
-    fill('old-pass', 'new-pass');
+    fill(CURRENT_PASSWORD, NEW_PASSWORD);
     submit();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -154,7 +160,7 @@ describe('ChangePasswordForm', () => {
   it('handles the server being unreachable', async () => {
     global.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     render(<ChangePasswordForm />);
-    fill('old-pass', 'new-pass');
+    fill(CURRENT_PASSWORD, NEW_PASSWORD);
     submit();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -170,7 +176,7 @@ describe('ChangePasswordForm', () => {
       }),
     );
     render(<ChangePasswordForm />);
-    fill('old-pass', 'new-pass');
+    fill(CURRENT_PASSWORD, NEW_PASSWORD);
     submit();
 
     expect(

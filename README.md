@@ -152,7 +152,7 @@ MongoDB installed, `docker compose up mongo` starts just the database on
 ```bash
 git clone https://github.com/codehubbers/OrbitOS
 cd OrbitOS
-cp .env.example .env   # then edit MONGODB_URI / JWT_SECRET if needed
+cp .env.example .env   # then configure MONGODB_URI and JWT_SECRET
 npm install
 npm run dev
 ```
@@ -162,23 +162,26 @@ Open http://localhost:3000. The API is served by the same server under
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. Only `MONGODB_URI` is required to start the
-app; everything else is optional or has a development default.
+Copy `.env.example` to `.env` and set `MONGODB_URI` and `JWT_SECRET`.
+Generate a unique signing key with `openssl rand -hex 32`; authentication
+fails closed if the key is missing or shorter than 32 bytes, including in local development.
 
-| Variable                         | Required               | What it does                                                                                                                                                                                                                 |
-| -------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MONGODB_URI`                    | Yes                    | MongoDB connection string, e.g. `mongodb://localhost:27017/orbitos`. The API fails with "MONGODB_URI is not set" without it. Docker Compose sets it for you.                                                                 |
-| `JWT_SECRET`                     | Yes, outside local dev | Secret used to sign session tokens. Falls back to a fixed, insecure default if unset, so always set a long random value on any shared or public server.                                                                      |
-| `NODE_ENV`                       | No                     | `development` or `production`. Anything other than `development` sets the `Secure` flag on session cookies and turns off the local admin login. `next dev` and `next build` set this themselves.                             |
-| `NEXT_PUBLIC_ENABLE_LOCAL_ADMIN` | No                     | `true` shows "Continue as Local Admin" on the login screen. Only works when `NODE_ENV=development` and the request comes from your own machine. Never enable it on a server.                                                 |
-| `PORT`                           | No                     | Left over from the old standalone Express server. The app code doesn't read it; Docker Compose overrides it.                                                                                                                 |
-| `NEXT_PUBLIC_API_URL`            | No                     | Left over from the old standalone Express server. The app code doesn't read it; the API is always served from the same origin under `/api`.                                                                                  |
-| `GOOGLE_CLIENT_ID`               | No                     | Google OAuth client ID. Needed for Google sign-in and Drive sync.                                                                                                                                                            |
-| `GOOGLE_CLIENT_SECRET`           | No                     | Google OAuth client secret, paired with `GOOGLE_CLIENT_ID`. In the Google Cloud console, add `<your origin>/api/auth/google/callback` (e.g. `http://localhost:3000/api/auth/google/callback`) as an authorized redirect URI. |
-| `ORBIT_PACKAGES_REPO`            | No                     | `owner/repo` on GitHub that the App Store lists approved packages from, e.g. `codehubbers/OrbitOSPackages`.                                                                                                                  |
-| `GITHUB_TOKEN`                   | No                     | GitHub token used when fetching the App Store package list (avoids GitHub's low anonymous rate limit).                                                                                                                       |
-| `ORBITOS_LOCAL_ADMIN_DOCKER`     | No                     | Set by `docker-compose.yml` so the local admin login works inside the container. You don't need to set it yourself.                                                                                                          |
-| `ORBITOS_DEV_PORT`, `MONGO_PORT` | No                     | Read by `docker-compose.yml` only: host ports for the app (default 3000) and MongoDB (default 27017).                                                                                                                        |
+| Variable                         | Required                    | What it does                                                                                                                                                                                                                             |
+| -------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MONGODB_URI`                    | Yes                         | MongoDB connection string, e.g. `mongodb://localhost:27017/orbitos`. The API fails with "MONGODB_URI is not set" without it. Docker Compose sets it for you.                                                                             |
+| `JWT_SECRET`                     | Yes                         | Secret used to sign session tokens. Must contain at least 32 bytes. Generate a unique random key with `openssl rand -hex 32`.                                                                                                            |
+| `NODE_ENV`                       | No                          | `development` or `production`. Anything other than `development` sets the `Secure` flag on session cookies and turns off the local admin login. `next dev` and `next build` set this themselves.                                         |
+| `NEXT_PUBLIC_ENABLE_LOCAL_ADMIN` | No                          | `true` shows "Continue as Local Admin" on the login screen. Only works when `NODE_ENV=development` and the request comes from your own machine. Never enable it on a server.                                                             |
+| `PORT`                           | No                          | Left over from the old standalone Express server. The app code doesn't read it; Docker Compose overrides it.                                                                                                                             |
+| `NEXT_PUBLIC_API_URL`            | No                          | Left over from the old standalone Express server. The app code doesn't read it; the API is always served from the same origin under `/api`.                                                                                              |
+| `GOOGLE_CLIENT_ID`               | No                          | Google OAuth client ID. Needed for Google sign-in and Drive sync.                                                                                                                                                                        |
+| `GOOGLE_CLIENT_SECRET`           | No                          | Google OAuth client secret, paired with `GOOGLE_CLIENT_ID`. In the Google Cloud console, add `<your origin>/api/auth/google/callback` (e.g. `http://localhost:3000/api/auth/google/callback`) as an authorized redirect URI.             |
+| `GOOGLE_REDIRECT_URI`            | For production Google OAuth | Fixed HTTPS callback URL ending in `/api/auth/google/callback`. Register this exact URI with Google. Local development defaults to `http://localhost:3000/api/auth/google/callback`. Request headers never choose this URL.              |
+| `ORBIT_DEV_PACKAGES_ROOT`        | For dev packages            | Absolute directory containing local package folders. `/api/packages/dev?path=sample` reads only the `sample` child folder; it requires local admin development mode. Each package file is capped at 1 MiB and requests are rate limited. |
+| `ORBIT_PACKAGES_REPO`            | No                          | `owner/repo` on GitHub that the App Store lists approved packages from, e.g. `codehubbers/OrbitOSPackages`.                                                                                                                              |
+| `GITHUB_TOKEN`                   | No                          | GitHub token used when fetching the App Store package list (avoids GitHub's low anonymous rate limit).                                                                                                                                   |
+| `ORBITOS_LOCAL_ADMIN_DOCKER`     | No                          | Set by `docker-compose.yml` so the local admin login works inside the container. You don't need to set it yourself.                                                                                                                      |
+| `ORBITOS_DEV_PORT`, `MONGO_PORT` | No                          | Read by `docker-compose.yml` only: host ports for the app (default 3000) and MongoDB (default 27017).                                                                                                                                    |
 
 For the production Docker setup, `ORBITOS_PORT` and `deploy/.env` are
 described under [Deployment](#deployment-self-hosting-with-docker).
@@ -371,6 +374,14 @@ Need access to the server or the logs? Ask in Discord.
 - 💬 Discord: https://discord.gg/NW2YZACf4k — ask questions, share progress and pair up with other contributors
 - 🐛 Bugs and ideas: [GitHub issues](https://github.com/codehubbers/OrbitOS/issues)
 - ⭐ If you like OrbitOS, star the repo and tell a friend
+
+## Installed package security
+
+Installed package code runs in an opaque-origin iframe with a restrictive CSP.
+It cannot access the desktop DOM, cookies, local storage, or network APIs.
+The runner loads SRI-pinned React 18.3.1 runtime scripts from jsDelivr.
+Run `npm run test:sandbox` to check rendering and isolation in Chromium;
+set `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google Chrome.
 
 ## License
 

@@ -387,9 +387,7 @@ const Notes = ({
     const link = document.createElement('a');
     link.href = href;
     link.download = fileName;
-    document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
     URL.revokeObjectURL(href);
     setHasChanges(false);
   };
@@ -427,9 +425,7 @@ const Notes = ({
     const link = document.createElement('a');
     link.href = href;
     link.download = fileName;
-    document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
     URL.revokeObjectURL(href);
     setHasChanges(false);
     showNotification('File saved locally', 'success');
@@ -680,46 +676,19 @@ const Notes = ({
 
   const handlePrint = async () => {
     try {
-      // Create a print-friendly version of the content
       const printWindow = window.open('', '_blank');
-      const printContent = `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <title>${fileName}</title>
-            <style>
-              body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.6; }
-              .print-header { border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
-              .print-content { white-space: pre-wrap; }
-              @media print {
-                body { margin: 0; }
-                .no-print { display: none; }
-              }
-            </style>
-          </head>
-          <body>
-            <div class="print-header">
-              <h1>${fileName}</h1>
-              <p>Printed from OrbitOS Notes on ${new Date().toLocaleDateString()}</p>
-            </div>
-            <div class="print-content">${content}</div>
-            <div class="no-print">
-              <br>
-              <button onclick="window.print()">Print</button>
-              <button onclick="window.close()">Close</button>
-            </div>
-          </body>
-        </html>
-      `;
-
-      printWindow.document.write(printContent);
-      printWindow.document.close();
-
-      // Wait for content to load then trigger print
-      printWindow.onload = () => {
-        printWindow.focus();
-        printWindow.print();
-      };
+      if (!printWindow) throw new Error('Print popup blocked');
+      printWindow.opener = null;
+      const doc = printWindow.document;
+      doc.title = fileName;
+      const heading = doc.createElement('h1');
+      heading.textContent = fileName;
+      const body = doc.createElement('pre');
+      body.style.whiteSpace = 'pre-wrap';
+      body.textContent = content;
+      doc.body.replaceChildren(heading, body);
+      printWindow.focus();
+      printWindow.print();
     } catch (error) {
       console.error('Print failed:', error);
       showNotification('Failed to open print dialog', 'error');

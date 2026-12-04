@@ -1,3 +1,4 @@
+import SandboxedApp from './SandboxedApp';
 // src/components/Desktop.js
 
 import React, { useState, useEffect } from 'react';
@@ -51,62 +52,35 @@ const appComponents = {
   'tab-manager': TabManager,
 };
 
-// Dynamic app component for installed apps
+// Remote packages execute only inside an opaque-origin sandbox.
 const DynamicApp = ({ appId }) => {
-  const [AppComponent, setAppComponent] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [code, setCode] = useState(null);
   const [error, setError] = useState(null);
-
   useEffect(() => {
-    const loadApp = async () => {
-      try {
-        // Get app code from GitHub
-        const response = await fetch(
-          `https://raw.githubusercontent.com/codehubbers/OrbitOSPackages/main/${appId}/App.jsx`,
-        );
-        const appCode = await response.text();
-
-        // Create sandboxed component
-        const componentFactory = new Function(
-          'React',
-          `
-          ${appCode}
-          return App;
-        `,
-        );
-
-        const Component = componentFactory(React);
-        setAppComponent(() => Component);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadApp();
+    const controller = new AbortController();
+    setCode(null);
+    setError(null);
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(appId)) {
+      setError('Invalid package ID');
+      return;
+    }
+    fetch(
+      `https://raw.githubusercontent.com/codehubbers/OrbitOSPackages/main/${appId}/App.jsx`,
+      { signal: controller.signal },
+    )
+      .then((response) => {
+        if (!response.ok) throw new Error('Unable to load package');
+        return response.text();
+      })
+      .then(setCode)
+      .catch((err) => {
+        if (err.name !== 'AbortError') setError(err.message);
+      });
+    return () => controller.abort();
   }, [appId]);
-
-  if (loading)
-    return React.createElement(
-      'div',
-      { style: { padding: '20px' } },
-      'Loading app...',
-    );
-  if (error)
-    return React.createElement(
-      'div',
-      { style: { padding: '20px', color: 'red' } },
-      `Error: ${error}`,
-    );
-  if (!AppComponent)
-    return React.createElement(
-      'div',
-      { style: { padding: '20px' } },
-      'App not found',
-    );
-
-  return React.createElement(AppComponent);
+  if (error) return <div role="alert">{error}</div>;
+  if (code === null) return <div>Loading app...</div>;
+  return <SandboxedApp key={appId} code={code} title={appId} />;
 };
 
 export default function Desktop() {

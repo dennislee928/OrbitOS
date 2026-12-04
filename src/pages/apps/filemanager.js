@@ -211,9 +211,7 @@ export default function FileManagerApp() {
       const link = document.createElement('a');
       link.href = downloadUrl;
       link.download = filename;
-      document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
       URL.revokeObjectURL(downloadUrl);
 
       showNotification(`Downloaded "${filename}" successfully`, 'success');

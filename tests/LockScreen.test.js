@@ -25,6 +25,7 @@ import User from '@/models/User';
 
 jest.mock('@/lib/mongodb', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('@/lib/auth', () => ({
+  getJwtSecret: () => process.env.JWT_SECRET,
   hasLocalAdminSession: jest.fn(() => false),
   verifyToken: jest.fn().mockResolvedValue({ _id: 'user-1' }),
 }));
@@ -53,9 +54,8 @@ let ipCounter = 0;
 // Each request gets its own client IP unless a test passes one, so the
 // rate-limit buckets (kept for the whole module) don't leak between tests.
 const freshIp = () => `198.51.100.${++ipCounter}`;
-// An unsigned session token is enough here: verifyToken is mocked, and the
-// limiter only reads the userId to pick a bucket.
-const tokenFor = (userId) => jwt.sign({ userId }, 'test-secret');
+// The limiter verifies the token before using its account claim.
+const tokenFor = (userId) => jwt.sign({ userId }, process.env.JWT_SECRET);
 
 const post = (body, { ip = freshIp(), userId } = {}) => ({
   method: 'POST',
@@ -173,6 +173,22 @@ describe('verify-password rate limit', () => {
     rightPassword();
     expect((await attempt('right', who)).statusCode).toBe(429);
     expect(User.findById.mock.calls.length).toBe(checks);
+  });
+
+  it('does not let forged user IDs rotate the session bucket', async () => {
+    wrongPassword();
+    const ip = freshIp();
+    const foreignKey = require('crypto').randomBytes(32);
+    for (let i = 0; i <= UNLOCK_LIMIT.max; i++) {
+      const req = post(
+        { password: require('crypto').randomBytes(16).toString('hex') },
+        { ip },
+      );
+      req.cookies = { token: jwt.sign({ userId: `forged-${i}` }, foreignKey) };
+      const res = response();
+      await verifyPassword(req, res);
+      expect(res.statusCode).toBe(i < UNLOCK_LIMIT.max ? 401 : 429);
+    }
   });
 
   it('starts counting again after a correct password', async () => {

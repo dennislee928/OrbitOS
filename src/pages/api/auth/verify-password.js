@@ -11,7 +11,11 @@
 import jwt from 'jsonwebtoken';
 import dbConnect from '../../../lib/mongodb';
 import { clientKey, withRateLimit } from '../../../middleware/withRateLimit';
-import { hasLocalAdminSession, verifyToken } from '../../../lib/auth';
+import {
+  getJwtSecret,
+  hasLocalAdminSession,
+  verifyToken,
+} from '../../../lib/auth';
 import { isAuthError } from '../../../lib/authErrors';
 import User from '../../../models/User';
 
@@ -20,14 +24,19 @@ import User from '../../../models/User';
 export const UNLOCK_LIMIT = { windowMs: 15 * 60 * 1000, max: 5 };
 export const UNLOCK_IP_LIMIT = { windowMs: 15 * 60 * 1000, max: 20 };
 
-// Which account the request is for, read from the session token without
-// verifying it (the handler verifies it). It's only half of the key, next
-// to the client IP, so a forged token can't fill another user's bucket.
+// Verify claims before using them as a rate-limit identity. Invalid sessions
+// share a bucket, so forged user IDs cannot bypass the per-session limit.
 const sessionUserId = (req) => {
   const token =
     req.headers?.authorization?.replace('Bearer ', '') || req.cookies?.token;
-  const userId = token ? jwt.decode(token)?.userId : null;
-  return typeof userId === 'string' ? userId.slice(0, 64) : 'none';
+  try {
+    const userId = jwt.verify(token, getJwtSecret(), {
+      algorithms: ['HS256'],
+    }).userId;
+    return typeof userId === 'string' ? userId.slice(0, 64) : 'none';
+  } catch {
+    return 'none';
+  }
 };
 
 async function handler(req, res) {
